@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Neon Escape - Enhanced</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: #050510;
+            color: #fff;
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            flex-direction: column;
+        }
+
+        #gameWrapper {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.3);
+            border-radius: 4px;
+            border: 2px solid #0ff;
+            background: #000;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        #uiLayer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #topBar {
+            display: flex;
+            justify-content: space-between;
+            padding: 15px 25px;
+            font-size: 22px;
+            font-weight: 700;
+            background: linear-gradient(rgba(0, 0, 0, 0.8), transparent);
+            align-items: center;
+        }
+
+        .lives {
+            color: #f0f;
+            text-shadow: 0 0 10px #f0f;
+        }
+
+        .level {
+            color: #0f0;
+            text-shadow: 0 0 10px #0f0;
+        }
+
+        .time {
+            color: #ff0;
+            text-shadow: 0 0 10px #ff0;
+        }
+
+        .coins {
+            color: #ffa500;
+            text-shadow: 0 0 10px #ffa500;
+            font-size: 20px;
+        }
+
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 5, 10, 0.85);
+            backdrop-filter: blur(4px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: auto;
+        }
+
+        h1 {
+            font-size: 70px;
+            margin: 0 0 15px 0;
+            text-shadow: 0 0 20px #0ff;
+            font-weight: 900;
+            letter-spacing: 2px;
+        }
+
+        p {
+            font-size: 20px;
+            text-align: center;
+            max-width: 500px;
+            margin-bottom: 25px;
+            line-height: 1.5;
+            color: #ccc;
+        }
+
+        .controls {
+            color: #888;
+            font-size: 16px;
+            margin-bottom: 30px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .key {
+            display: inline-block;
+            background: #222;
+            border: 1px solid #555;
+            border-radius: 4px;
+            padding: 2px 8px;
+            color: #fff;
+        }
+
+        button {
+            padding: 15px 50px;
+            font-size: 28px;
+            font-weight: 700;
+            font-family: 'Inter', sans-serif;
+            background: transparent;
+            color: #0ff;
+            border: 3px solid #0ff;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(0, 255, 255, 0.5);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: #0ff;
+            color: #000;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.8);
+        }
+
+        #volumeControl {
+            position: absolute;
+            bottom: 12px;
+            right: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #555;
+            pointer-events: auto;
+        }
+
+        #volumeControl input {
+            width: 80px;
+            accent-color: #0ff;
+        }
+
+        #musicBar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #0ff, #f0f);
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        #coinPopup {
+            position: absolute;
+            pointer-events: none;
+            font-size: 18px;
+            font-weight: 700;
+            color: #ffa500;
+            text-shadow: 0 0 8px #ffa500;
+            opacity: 0;
+            transition: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="gameWrapper">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        <div id="uiLayer">
+            <div id="topBar" style="display:none;">
+                <div class="lives">LIVES: <span id="livesDisplay">3</span></div>
+                <div class="level">LEVEL: <span id="lvlDisplay">1</span></div>
+                <div class="coins">&#9670; <span id="coinsDisplay">0</span></div>
+                <div class="time">TIME: <span id="timeDisplay">00:00</span></div>
+            </div>
+        </div>
+        <div id="overlay">
+            <h1 id="titleText">NEON ESCAPE</h1>
+            <p id="descText">Survive the grid. Collect coins for bonus points. Find the glowing lever to unlock the exit
+                door before time runs out.</p>
+            <div class="controls" id="controlsHints">
+                <div>Move: <span class="key">Arrows</span> / <span class="key">W A S D</span> &nbsp;&nbsp; Sprint: <span
+                        class="key">Shift</span> &nbsp;&nbsp; Climb: <span class="key">Up/Down</span></div>
+                <div>Jump: <span class="key">Space</span> &nbsp;&nbsp; Drop through pink: <span class="key">Down</span>
+                </div>
+                <div style="color:#ffa500;margin-top:5px;font-weight:bold;">&#9670; Collect coins for bonus score!</div>
+                <div style="color:#ff0;margin-top:5px;font-weight:bold;">Watch out for Tracking Cannons (*)</div>
+                <div
+                    style="color:#0f0;margin-top:10px;font-weight:bold;border:1px dashed #0f0;padding:5px 10px;border-radius:4px;">
+                    STUCK? Press [N] to Skip Level</div>
+            </div>
+            <button id="startBtn">INITIALIZE</button>
+            <p id="finalScore" style="display:none;color:#ffa500;font-size:22px;margin-top:10px;"></p>
+        </div>
+        <div id="volumeControl">
+            <span>VOL</span>
+            <input type="range" id="volSlider" min="0" max="1" step="0.05" value="0.7">
+            <span id="volPct">70%</span>
+        </div>
+        <div id="musicBar"></div>
+        <div id="coinPopup">+1</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const overlay = document.getElementById('overlay');
+        const startBtn = document.getElementById('startBtn');
+        const topBar = document.getElementById('topBar');
+        const livesDisplay = document.getElementById('livesDisplay');
+        const timeDisplay = document.getElementById('timeDisplay');
+        const lvlDisplay = document.getElementById('lvlDisplay');
+        const coinsDisplay = document.getElementById('coinsDisplay');
+        const titleText = document.getElementById('titleText');
+        const descText = document.getElementById('descText');
+        const controlsHints = document.getElementById('controlsHints');
+        const musicBar = document.getElementById('musicBar');
+        const volSlider = document.getElementById('volSlider');
+        const volPct = document.getElementById('volPct');
+        const coinPopupEl = document.getElementById('coinPopup');
+        const finalScore = document.getElementById('finalScore');
+
+        // ─── AUDIO ENGINE ──────────────────────────────────────────────────────────────
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null, masterGain = null, masterVolume = 0.7;
+        let bgmBassOsc = null, bgmPadOsc = null, bgmArpOsc = null;
+        let bgmBassGain = null, bgmPadGain = null, bgmArpGain = null;
+        let bgmTensionLevel = 0, bgmLeverActive = false, bgmBeat = 0, arpStep = 0, bgmInterval = null;
+
+        // Initializes the Web Audio Context and Master Gain Node which connects to the destination out
+        function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new AudioContextClass();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = masterVolume;
+            masterGain.connect(audioCtx.destination);
+        }
+
+        volSlider.addEventListener('input', e => {
+            masterVolume = parseFloat(e.target.value);
+            volPct.textContent = Math.round(masterVolume * 100) + '%';
+            if (masterGain) masterGain.gain.linearRampToValueAtTime(masterVolume, audioCtx.currentTime + 0.05);
+        });
+
+        function makeReverb(duration = 1.2, decay = 3.5) {
+            if (!audioCtx) return null;
+            const len = audioCtx.sampleRate * duration;
+            const buf = audioCtx.createBuffer(2, len, audioCtx.sampleRate);
+            for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < len; i++)d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay); }
+            const conv = audioCtx.createConvolver(); conv.buffer = buf; return conv;
+        }
+        let _reverb = null; function getReverb() { if (!_reverb && audioCtx) _reverb = makeReverb(); return _reverb; }
+        let _comp = null;
+        function getComp() {
+            if (!_comp && audioCtx) {
+                _comp = audioCtx.createDynamicsCompressor();
+                _comp.threshold.value = -18; _comp.knee.value = 8; _comp.ratio.value = 4; _comp.attack.value = 0.003; _comp.release.value = 0.25;
+                _comp.connect(masterGain);
+            }
+            return _comp;
+        }
+        function chain(nodes, dest) { for (let i = 0; i < nodes.length - 1; i++)nodes[i].connect(nodes[i + 1]); nodes[nodes.length - 1].connect(dest); }
+
+        const SCALE = [0, 2, 3, 5, 7, 8, 10], BASE_FREQ = 55;
+        function noteFreq(degree, octave = 0) { const semi = SCALE[((degree % SCALE.length) + SCALE.length) % SCALE.length] + octave * 12; return BASE_FREQ * Math.pow(2, semi / 12); }
+        const ARP_CALM = [0, 2, 4, 5, 4, 2, 0, -1], ARP_DANGER = [0, 5, 3, 7, 5, 0, 7, 5];
+        const BASS_CALM = [0, 0, 3, 0, 5, 3, 0, 0], BASS_DANGER = [0, 0, 0, 0, 3, 3, 5, 7];
+
+        // Constructs the dynamic audio nodes, instruments, and loops for continuous background music playback
+        function startBGM() {
+            if (!audioCtx || bgmBassOsc) return;
+            const comp = getComp(), rev = getReverb();
+            bgmBassOsc = audioCtx.createOscillator(); bgmBassGain = audioCtx.createGain();
+            const bassFilter = audioCtx.createBiquadFilter();
+            bgmBassOsc.type = 'sawtooth'; bgmBassOsc.frequency.value = noteFreq(0, 0);
+            bassFilter.type = 'lowpass'; bassFilter.frequency.value = 280; bassFilter.Q.value = 2;
+            bgmBassGain.gain.value = 0; chain([bgmBassOsc, bassFilter, bgmBassGain], comp); bgmBassOsc.start();
+            bgmPadOsc = audioCtx.createOscillator(); bgmPadGain = audioCtx.createGain();
+            const padFilter = audioCtx.createBiquadFilter();
+            bgmPadOsc.type = 'triangle'; bgmPadOsc.frequency.value = noteFreq(2, 2);
+            padFilter.type = 'bandpass'; padFilter.frequency.value = 800; padFilter.Q.value = 0.8;
+            bgmPadGain.gain.value = 0;
+            if (rev) chain([bgmPadOsc, padFilter, bgmPadGain, rev], comp);
+            else chain([bgmPadOsc, padFilter, bgmPadGain], comp);
+            bgmPadOsc.start();
+            bgmArpOsc = audioCtx.createOscillator(); bgmArpGain = audioCtx.createGain();
+            const arpFilter = audioCtx.createBiquadFilter();
+            bgmArpOsc.type = 'square'; bgmArpOsc.frequency.value = noteFreq(0, 3);
+            arpFilter.type = 'highpass'; arpFilter.frequency.value = 400;
+            bgmArpGain.gain.value = 0; chain([bgmArpOsc, arpFilter, bgmArpGain], comp); bgmArpOsc.start();
+            scheduleBeat();
+        }
+
+        function scheduleBeat() {
+            const bpm = bgmTensionLevel === 0 ? 90 : bgmTensionLevel === 1 ? 110 : 130;
+            bgmInterval = setInterval(() => {
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime, danger = bgmTensionLevel === 2, warn = bgmTensionLevel >= 1;
+                const bp = danger ? BASS_DANGER : BASS_CALM;
+                const bf = noteFreq(bp[bgmBeat % bp.length], 0);
+                bgmBassOsc.frequency.setTargetAtTime(bf, now, 0.01);
+                const bVol = warn ? 0.12 : 0.07;
+                bgmBassGain.gain.setTargetAtTime(bVol, now, 0.01);
+                bgmBassGain.gain.setTargetAtTime(bVol * 0.3, now + 0.18, 0.05);
+                const ap = danger ? ARP_DANGER : ARP_CALM;
+                const ad = ap[arpStep % ap.length];
+                if (ad >= 0) {
+                    const af = noteFreq(ad, bgmLeverActive ? 4 : 3);
+                    bgmArpOsc.frequency.setTargetAtTime(af, now, 0.005);
+                    const aVol = danger ? 0.055 : warn ? 0.04 : 0.03;
+                    bgmArpGain.gain.setTargetAtTime(aVol, now, 0.005);
+                    bgmArpGain.gain.setTargetAtTime(0, now + 0.08, 0.03);
+                } else bgmArpGain.gain.setTargetAtTime(0, now, 0.01);
+                if (bgmBeat % 4 === 0) {
+                    const pd = danger ? 5 : 2;
+                    bgmPadOsc.frequency.setTargetAtTime(noteFreq(pd, 2), now, 0.05);
+                    bgmPadGain.gain.setTargetAtTime(danger ? 0.025 : 0.015, now, 0.1);
+                    bgmPadGain.gain.setTargetAtTime(0.005, now + 0.5, 0.3);
+                }
+                const kickOn = danger ? bgmBeat % 2 === 0 : bgmBeat % 4 === 0 || bgmBeat % 4 === 2;
+                if (kickOn) playKick(now, danger ? 0.18 : 0.12);
+                if (danger || bgmBeat % 2 === 0) playHat(now, danger ? 0.04 : 0.025);
+                arpStep = (arpStep + 1) % 8; bgmBeat = (bgmBeat + 1) % 16;
+            }, (60 / bpm / 2) * 1000);
+        }
+
+        function stopBGM() {
+            if (bgmInterval) { clearInterval(bgmInterval); bgmInterval = null; }
+            [bgmBassOsc, bgmPadOsc, bgmArpOsc].forEach(o => { try { o && o.stop(); } catch (e) { } });
+            bgmBassOsc = bgmPadOsc = bgmArpOsc = null; bgmBassGain = bgmPadGain = bgmArpGain = null; _reverb = null; _comp = null;
+        }
+        function setBGMTension(lvl) { if (bgmTensionLevel === lvl) return; bgmTensionLevel = lvl; if (bgmInterval) { clearInterval(bgmInterval); bgmInterval = null; scheduleBeat(); } }
+        function setBGMLever(on) { bgmLeverActive = on; }
+
+        function playKick(when, vol = 0.15) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = 'sine'; osc.frequency.setValueAtTime(160, when); osc.frequency.exponentialRampToValueAtTime(40, when + 0.08);
+            g.gain.setValueAtTime(vol, when); g.gain.exponentialRampToValueAtTime(0.001, when + 0.18);
+            chain([osc, g], getComp()); osc.start(when); osc.stop(when + 0.2);
+        }
+        function playHat(when, vol = 0.03) {
+            if (!audioCtx) return;
+            const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.05, audioCtx.sampleRate);
+            const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++)d[i] = Math.random() * 2 - 1;
+            const src = audioCtx.createBufferSource(); src.buffer = buf;
+            const flt = audioCtx.createBiquadFilter(); flt.type = 'highpass'; flt.frequency.value = 7000;
+            const g = audioCtx.createGain(); g.gain.setValueAtTime(vol, when); g.gain.exponentialRampToValueAtTime(0.001, when + 0.04);
+            chain([src, flt, g], getComp()); src.start(when); src.stop(when + 0.06);
+        }
+
+        // Centralized function to trigger dynamic synthetic sound effects (jump, step, shoot, die, etc.) based on the string type
+        function playSound(type) {
+            if (!audioCtx) return;
+            const comp = getComp(), rev = getReverb(), now = audioCtx.currentTime;
+            const sfx = {
+                jump() {
+                    const osc = audioCtx.createOscillator(), g = audioCtx.createGain(), f = audioCtx.createBiquadFilter();
+                    osc.type = 'square'; osc.frequency.setValueAtTime(100, now); osc.frequency.exponentialRampToValueAtTime(380, now + 0.04); osc.frequency.exponentialRampToValueAtTime(260, now + 0.12);
+                    f.type = 'lowpass'; f.frequency.value = 1800; g.gain.setValueAtTime(0.12, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                    chain([osc, f, g], comp); osc.start(now); osc.stop(now + 0.2);
+                },
+                land() {
+                    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+                    osc.type = 'sine'; osc.frequency.setValueAtTime(120, now); osc.frequency.exponentialRampToValueAtTime(35, now + 0.1);
+                    g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                    chain([osc, g], comp); osc.start(now); osc.stop(now + 0.15);
+                },
+                step() {
+                    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.03, audioCtx.sampleRate);
+                    const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++)d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4);
+                    const src = audioCtx.createBufferSource(); src.buffer = buf;
+                    const flt = audioCtx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = 600; flt.Q.value = 0.5;
+                    const g = audioCtx.createGain(); g.gain.value = 0.04; chain([src, flt, g], comp); src.start(now);
+                },
+                sprint() {
+                    const osc = audioCtx.createOscillator(), g = audioCtx.createGain(), f = audioCtx.createBiquadFilter();
+                    osc.type = 'triangle'; osc.frequency.setValueAtTime(1200 + Math.random() * 400, now); osc.frequency.exponentialRampToValueAtTime(600, now + 0.08);
+                    f.type = 'highpass'; f.frequency.value = 900; g.gain.setValueAtTime(0.03, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                    chain([osc, f, g], comp); osc.start(now); osc.stop(now + 0.12);
+                },
+                coin() {
+                    // Bright sparkle sound for coin pickup
+                    [1047, 1319, 1568].forEach((fr, i) => {
+                        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+                        osc.type = 'sine'; osc.frequency.value = fr;
+                        const t = now + i * 0.04;
+                        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.08, t + 0.01);
+                        g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+                        chain([osc, g], comp); osc.start(t); osc.stop(t + 0.18);
+                    });
+                },
+                lever() {
+                    const freqs = [220, 330, 440, 660, 880];
+                    freqs.forEach((fr, i) => {
+                        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+                        osc.type = i % 2 === 0 ? 'triangle' : 'square'; osc.frequency.value = fr;
+                        const delay = i * 0.05;
+                        g.gain.setValueAtTime(0, now + delay); g.gain.linearRampToValueAtTime(0.07, now + delay + 0.04); g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.35);
+                        if (rev) chain([osc, g, rev], comp); else chain([osc, g], comp);
+                        osc.start(now + delay); osc.stop(now + delay + 0.45);
+                    });
+                    const osc2 = audioCtx.createOscillator(), g2 = audioCtx.createGain();
+                    osc2.type = 'sawtooth'; osc2.frequency.setValueAtTime(200, now + 0.22); osc2.frequency.exponentialRampToValueAtTime(1800, now + 0.55);
+                    g2.gain.setValueAtTime(0.04, now + 0.22); g2.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+                    chain([osc2, g2], comp); osc2.start(now + 0.22); osc2.stop(now + 0.65);
+                },
+                shoot() {
+                    const osc = audioCtx.createOscillator(), g = audioCtx.createGain(), f = audioCtx.createBiquadFilter();
+                    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(1400, now); osc.frequency.exponentialRampToValueAtTime(80, now + 0.18);
+                    f.type = 'bandpass'; f.frequency.setValueAtTime(1600, now); f.Q.value = 2;
+                    g.gain.setValueAtTime(0.07, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                    chain([osc, f, g], comp); osc.start(now); osc.stop(now + 0.22);
+                },
+                shoot_track() {
+                    const ping = audioCtx.createOscillator(), pg = audioCtx.createGain();
+                    ping.type = 'sine'; ping.frequency.setValueAtTime(1800, now); ping.frequency.exponentialRampToValueAtTime(2400, now + 0.05);
+                    pg.gain.setValueAtTime(0.06, now); pg.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                    chain([ping, pg], comp); ping.start(now); ping.stop(now + 0.1);
+                    const osc = audioCtx.createOscillator(), g = audioCtx.createGain(), f = audioCtx.createBiquadFilter();
+                    osc.type = 'square'; osc.frequency.setValueAtTime(1600, now + 0.05); osc.frequency.exponentialRampToValueAtTime(200, now + 0.28);
+                    f.type = 'lowpass'; f.frequency.value = 1200; g.gain.setValueAtTime(0.05, now + 0.05); g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                    chain([osc, f, g], comp); osc.start(now + 0.05); osc.stop(now + 0.35);
+                },
+                hit_wall() {
+                    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.1, audioCtx.sampleRate);
+                    const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++)d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+                    const src = audioCtx.createBufferSource(); src.buffer = buf;
+                    const f = audioCtx.createBiquadFilter(); f.type = 'peaking'; f.frequency.value = 3000; f.gain.value = 12;
+                    const g = audioCtx.createGain(); g.gain.value = 0.06; chain([src, f, g], comp); src.start(now);
+                },
+                die() {
+                    const o1 = audioCtx.createOscillator(), g1 = audioCtx.createGain();
+                    o1.type = 'sawtooth'; o1.frequency.setValueAtTime(280, now); o1.frequency.exponentialRampToValueAtTime(30, now + 0.7);
+                    g1.gain.setValueAtTime(0.2, now); g1.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+                    chain([o1, g1], comp); o1.start(now); o1.stop(now + 0.8);
+                    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.6, audioCtx.sampleRate);
+                    const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++)d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 1.5);
+                    const src = audioCtx.createBufferSource(); src.buffer = buf;
+                    const f2 = audioCtx.createBiquadFilter(); f2.type = 'lowpass'; f2.frequency.value = 700;
+                    const g2 = audioCtx.createGain(); g2.gain.value = 0.08; chain([src, f2, g2], comp); src.start(now + 0.05);
+                    [0, 0.08, 0.16, 0.26].forEach((t, i) => {
+                        const po = audioCtx.createOscillator(), pg = audioCtx.createGain();
+                        po.type = 'square'; po.frequency.value = 800 - i * 160;
+                        pg.gain.setValueAtTime(0.07, now + t); pg.gain.exponentialRampToValueAtTime(0.001, now + t + 0.06);
+                        chain([po, pg], comp); po.start(now + t); po.stop(now + t + 0.07);
+                    });
+                },
+                winLvl() {
+                    const chord = [0, 4, 7, 12, 16];
+                    chord.forEach((semi, i) => {
+                        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+                        osc.type = 'triangle'; osc.frequency.value = 220 * Math.pow(2, semi / 12);
+                        const t = now + i * 0.07;
+                        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 0.04); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+                        if (rev) chain([osc, g, rev], comp); else chain([osc, g], comp);
+                        osc.start(t); osc.stop(t + 0.6);
+                    });
+                    const sh = audioCtx.createOscillator(), sg = audioCtx.createGain();
+                    sh.type = 'sine'; sh.frequency.setValueAtTime(880, now + 0.3); sh.frequency.linearRampToValueAtTime(1760, now + 0.7);
+                    sg.gain.setValueAtTime(0.05, now + 0.3); sg.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+                    chain([sh, sg], comp); sh.start(now + 0.3); sh.stop(now + 0.85);
+                },
+                bounce() {
+                    const osc = audioCtx.createOscillator(), g = audioCtx.createGain(), f = audioCtx.createBiquadFilter();
+                    osc.type = 'sine'; osc.frequency.setValueAtTime(80, now); osc.frequency.exponentialRampToValueAtTime(1200, now + 0.06); osc.frequency.exponentialRampToValueAtTime(600, now + 0.15);
+                    f.type = 'peaking'; f.frequency.value = 500; f.gain.value = 8;
+                    g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                    chain([osc, f, g], comp); osc.start(now); osc.stop(now + 0.25);
+                },
+                portal() {
+                    const o1 = audioCtx.createOscillator(), g1 = audioCtx.createGain();
+                    o1.type = 'sine'; o1.frequency.setValueAtTime(1400, now); o1.frequency.exponentialRampToValueAtTime(60, now + 0.35);
+                    g1.gain.setValueAtTime(0.1, now); g1.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                    const o2 = audioCtx.createOscillator(), g2 = audioCtx.createGain();
+                    o2.type = 'triangle'; o2.frequency.setValueAtTime(60, now + 0.15); o2.frequency.exponentialRampToValueAtTime(1200, now + 0.45);
+                    g2.gain.setValueAtTime(0.001, now + 0.15); g2.gain.linearRampToValueAtTime(0.08, now + 0.35); g2.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+                    if (rev) { chain([o1, g1, rev], comp); chain([o2, g2, rev], comp); } else { chain([o1, g1], comp); chain([o2, g2], comp); }
+                    o1.start(now); o1.stop(now + 0.45); o2.start(now + 0.15); o2.stop(now + 0.55);
+                },
+                pickup() {
+                    [523, 659, 784, 1047].forEach((fr, i) => {
+                        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+                        osc.type = 'square'; osc.frequency.value = fr;
+                        const t = now + i * 0.06;
+                        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.06, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+                        chain([osc, g], comp); osc.start(t); osc.stop(t + 0.15);
+                    });
+                },
+                toggle() {
+                    const osc = audioCtx.createOscillator(), g = audioCtx.createGain(), f = audioCtx.createBiquadFilter();
+                    osc.type = 'square'; osc.frequency.setValueAtTime(180, now); osc.frequency.exponentialRampToValueAtTime(80, now + 0.06);
+                    f.type = 'lowpass'; f.frequency.value = 600; g.gain.setValueAtTime(0.1, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                    chain([osc, f, g], comp); osc.start(now); osc.stop(now + 0.1);
+                },
+                timeWarn() {
+                    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+                    osc.type = 'square'; osc.frequency.value = 880;
+                    g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.06, now + 0.01); g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                    chain([osc, g], comp); osc.start(now); osc.stop(now + 0.08);
+                },
+                lowHealth() {
+                    const o1 = audioCtx.createOscillator(), g1 = audioCtx.createGain();
+                    o1.type = 'sine'; o1.frequency.value = 55; g1.gain.setValueAtTime(0.15, now); g1.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                    const o2 = audioCtx.createOscillator(), g2 = audioCtx.createGain();
+                    o2.type = 'sine'; o2.frequency.value = 45; g2.gain.setValueAtTime(0.0, now + 0.12); g2.gain.linearRampToValueAtTime(0.12, now + 0.15); g2.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                    chain([o1, g1], comp); chain([o2, g2], comp); o1.start(now); o1.stop(now + 0.15); o2.start(now + 0.12); o2.stop(now + 0.32);
+                },
+                climb() {
+                    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+                    osc.type = 'triangle'; osc.frequency.value = 300 + Math.random() * 200;
+                    g.gain.setValueAtTime(0.04, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                    chain([osc, g], comp); osc.start(now); osc.stop(now + 0.07);
+                }
+            };
+            if (sfx[type]) sfx[type]();
+        }
+
+        // ─── LEVEL DATA ──────────────────────────────────────────────────────────────
+        // Coin positions are defined in the maps using 'C' character
+        // Difficulty multiplier kicks in from level 7 (index 6)
+
+        const maps = [
+            { // 1. Easy Intro
+                time: 35,
+                layout: [
+                    "                    ",
+                    "                    ",
+                    "                    ",
+                    "                    ",
+                    "   C                ",
+                    "  333               ",
+                    "         C     C    ",
+                    "       33333 33333  ",
+                    "                    ",
+                    "   C       ?        ",
+                    "         33333      ",
+                    "  D             X   ",
+                    "11111111111111111111",
+                    "11111111111111111111",
+                    "11111111111111111111"
+                ]
+            },
+            { // 2. Platforms and Drop
+                time: 45,
+                layout: [
+                    "                    ",
+                    "                    ",
+                    "          X         ",
+                    "        11111       ",
+                    "   C      2     C   ",
+                    "   3333   2   333   ",
+                    "          2         ",
+                    "       333L33       ",
+                    "     C    2    ?    ",
+                    "  333333  2   333   ",
+                    "     C    2         ",
+                    "  D       2         ",
+                    "11111111111111111111",
+                    "11111111111111111111",
+                    "11111111111111111111"
+                ]
+            },
+            { // 3. The Turrets
+                time: 50,
+                layout: [
+                    "                    ",
+                    "                    ",
+                    "             3333   ",
+                    "          C         ",
+                    "   C                ",
+                    "  X               < ",
+                    "1111           333  ",
+                    "      C C           ",
+                    "      ?             ",
+                    "    33333           ",
+                    "         <          ",
+                    "  D                 ",
+                    "111111111     111111",
+                    "111111111     111111",
+                    "111111111     111111"
+                ]
+            },
+            { // 4. Jump Pads
+                time: 45,
+                layout: [
+                    "                    ",
+                    "      X             ",
+                    "    11111           ",
+                    "   C           C    ",
+                    "               ?    ",
+                    "             3333   ",
+                    "          ^         ",
+                    "        3333   C    ",
+                    "     ^              ",
+                    "   3333      C      ",
+                    "                    ",
+                    " D                  ",
+                    "11111111111111111111",
+                    "11111111111111111111",
+                    "11111111111111111111"
+                ]
+            },
+            { // 5. Toggles
+                time: 60,
+                layout: [
+                    "                    ",
+                    " X                  ",
+                    "111                 ",
+                    "   C                ",
+                    "      T  T  T  T ?  ",
+                    "    111          111",
+                    "  C                 ",
+                    "                    ",
+                    " 333   C            ",
+                    "      T      T   C  ",
+                    "  D                 ",
+                    "111                 ",
+                    "11111111111111111111",
+                    "11111111111111111111",
+                    "11111111111111111111"
+                ]
+            },
+            { // 6. Portals
+                time: 50,
+                layout: [
+                    "                    ",
+                    "        C           ",
+                    " ?                O ",
+                    "11111            111",
+                    "       v            ",
+                    "       +     C      ",
+                    "      333           ",
+                    "   C                ",
+                    " O                  ",
+                    "111      <          ",
+                    "            C       ",
+                    "   D          X     ",
+                    "111111      11111111",
+                    "111111      11111111",
+                    "111111      11111111"
+                ]
+            },
+            { // 7. Downward Escape — starts getting harder
+                time: 38,
+                layout: [
+                    "  D                 ",
+                    " 111                ",
+                    "     C     <        ",
+                    "     O          X   ",
+                    "    111        1111 ",
+                    "        C           ",
+                    "             ?      ",
+                    "            11111   ",
+                    "   C     <          ",
+                    "       +            ",
+                    "      111   C       ",
+                    " O     C            ",
+                    "11111               ",
+                    "11111               ",
+                    "11111               "
+                ]
+            },
+            { // 8. Tracker Intro — two trackers, tighter platforms
+                time: 48,
+                layout: [
+                    "                    ",
+                    "  C     *           ",
+                    "     1111           ",
+                    "                    ",
+                    "   ?   C            ",
+                    "  111               ",
+                    "         C          ",
+                    "        *           ",
+                    "      1111     C    ",
+                    "  C                 ",
+                    "  D           111   ",
+                    " 1111        111    ",
+                    "            111    X",
+                    "           111      ",
+                    "11111111111111111111"
+                ]
+            },
+            { // 9. Sprint Gauntlet — three trackers, tight time
+                time: 40,
+                layout: [
+                    "                    ",
+                    "  C   ?       *     ",
+                    "    1111       C    ",
+                    "          ^   X     ",
+                    "         11111      ",
+                    "   * C              ",
+                    "         1111       ",
+                    "  C    111   C      ",
+                    "           *        ",
+                    "     111 C          ",
+                    "            ^       ",
+                    "  111      111      ",
+                    "  D      +          ",
+                    "11111111111111111111",
+                    "11111111111111111111"
+                ]
+            },
+            { // 10. Toggle Sequence — fast toggles, coins on dangerous spots
+                time: 55,
+                layout: [
+                    "                    ",
+                    " O       C      O   ",
+                    "111            111  ",
+                    "      < * >         ",
+                    "   ^   C     ^      ",
+                    "  111       111     ",
+                    "        ?  C        ",
+                    "     11L11          ",
+                    "       2    C       ",
+                    "       2    +   X   ",
+                    "  D    2   111111   ",
+                    "11111 111111        ",
+                    "11111111111111111111",
+                    "11111111111111111111",
+                    "11111111111111111111"
+                ]
+            },
+            { // 11. Run Under Fire — 4 turrets, multiple ladders, coins near danger
+                time: 42,
+                layout: [
+                    "                    ",
+                    " X C      v         ",
+                    "11111               ",
+                    "    2    C          ",
+                    "  + 2      <   *    ",
+                    " 33L3    C  T       ",
+                    "   2                ",
+                    "   2  C         ?   ",
+                    " 33L3          333  ",
+                    "   2    ^    C      ",
+                    "   2   111     ^    ",
+                    " D 2          111   ",
+                    "11111               ",
+                    "11111               ",
+                    "11111               "
+                ]
+            },
+            { // 12. Bouncy Gauntlet — bounce pads + turrets + coins mid-air
+                time: 50,
+                layout: [
+                    "                    ",
+                    "  C   v   X   v  C  ",
+                    "        11111       ",
+                    "    C    2          ",
+                    "       11211        ",
+                    "  ?    ^ 2 ^    ?   ",
+                    " 111  111L111  111  ",
+                    "    C    2   C      ",
+                    "  ^ T   121   T ^   ",
+                    " 111    2 2    111  ",
+                    "    C   2 2   *     ",
+                    "   D  + 2           ",
+                    "11111111111111111111",
+                    "11111111111111111111",
+                    "11111111111111111111"
+                ]
+            },
+            { // 13. Teleport Maze — multiple portals, coins hidden in corners
+                time: 45,
+                layout: [
+                    "        C           ",
+                    " O  C      X  C   O ",
+                    "111       111    111",
+                    "    C               ",
+                    "        v           ",
+                    "  C   ?   ?         ",
+                    "     111 111   C    ",
+                    "                    ",
+                    "  ^   C  *      ^   ",
+                    " 111     C     111  ",
+                    "          +    C    ",
+                    "    D    111    ?   ",
+                    "  11111       11111 ",
+                    "  11111       11111 ",
+                    "  11111       11111 "
+                ]
+            },
+            { // 14. Ascending Terror — tight time, lots of enemies, coins near fire
+                time: 52,
+                layout: [
+                    "   C ?              ",
+                    "    333  111        ",
+                    "     C     O     C  ",
+                    "        1111        ",
+                    "   C                ",
+                    "   *    1   +   *   ",
+                    "  T    11111 C  T   ",
+                    "    C   1           ",
+                    "  C   11111         ",
+                    "        1     C     ",
+                    "  D   11111   X     ",
+                    "111111 111 111111   ",
+                    "111111 111 111111   ",
+                    "11111111111111111111",
+                    "11111111111111111111"
+                ]
+            },
+            { // 15. The Core — final gauntlet, max difficulty, coins scattered everywhere
+                time: 70,
+                layout: [
+                    "   C                ",
+                    "    C    v       X  ",
+                    "1111     O     1111 ",
+                    "   2  C        2    ",
+                    "   2  ?     ?  2    ",
+                    "  3L3 1111111 3L3   ",
+                    "   2  C  O   C 2    ",
+                    "   2   11111   2    ",
+                    "   2  *  + C*  2    ",
+                    "  3L3   111   3L3   ",
+                    "   2  ^ C C^   2    ",
+                    "   2 111 D 111 2    ",
+                    "11111111111111111111",
+                    "11111111111111111111",
+                    "11111111111111111111"
+                ]
+            }
+        ];
+
+        // ─── GAME STATE ───────────────────────────────────────────────────────────────
+        const TILE = 40;
+        let gameState = 'menu', currentLevel = 0, lives = 3, timer = 0, lastTime = 0;
+        let keys = {}, prevKeys = {};
+        let playerInitPos, player;
+        let hardWalls, softPlats, ladders, doors, lever, cannons, projectiles, particles, playerTrail;
+        let jumpPads, toggles, portals, pickups, coins;
+        let leverUnlocked = false;
+        let totalCoins = 0, levelCoins = 0;
+        let stepTimer = 0, climbTimer = 0, wasGrounded = false, timeWarnCooldown = 0, healthBeatCooldown = 0, lastToggleState = null;
+        let coinPopups = [];
+
+        // ─── COIN POPUP ANIMATION ─────────────────────────────────────────────────────
+        function showCoinPopup(x, y) {
+            coinPopups.push({ x, y, life: 1.0, vy: -60 });
+        }
+
+        // ─── LEVEL LOADING ────────────────────────────────────────────────────────────
+        // Parses map layout character arrays to instantiate solid walls, platforms, levers, cannons, characters, and other level elements
+        function loadLevel(idx) {
+            const map = maps[idx];
+            currentLevel = idx; timer = map.time; leverUnlocked = false; setBGMLever(false);
+            hardWalls = []; softPlats = []; ladders = []; doors = {};
+            cannons = []; projectiles = []; particles = []; playerTrail = [];
+            jumpPads = []; toggles = []; portals = []; pickups = []; coins = [];
+            levelCoins = 0;
+            let possibleLevers = []; lastToggleState = null;
+
+            for (let r = 0; r < 15; r++) {
+                for (let c = 0; c < 20; c++) {
+                    const char = map.layout[r][c];
+                    const x = c * TILE, y = r * TILE;
+                    if (char === '1') hardWalls.push({ x, y, w: TILE, h: TILE });
+                    if (char === '3' || char === 'L') softPlats.push({ x, y, w: TILE, h: TILE / 4 });
+                    if (char === '2' || char === 'L') ladders.push({ x, y, w: TILE, h: TILE });
+                    if (char === '^') jumpPads.push({ x, y: y + 30, w: TILE, h: 10 });
+                    if (char === 'T') toggles.push({ x, y, w: TILE, h: TILE / 4 });
+                    if (char === 'O') portals.push({ x: x + 4, y: y + 4, w: 32, h: 32 });
+                    if (char === '+') pickups.push({ x: x + 10, y: y + 10, w: 20, h: 20, active: true });
+                    if (char === 'D') playerInitPos = { x: x + 8, y: y + 8 };
+                    if (char === 'X') doors.exit = { x, y, w: TILE, h: TILE };
+                    if (char === '?') possibleLevers.push({ x: x + 8, y: y + 10, w: 24, h: 20 });
+                    if (char === 'C') coins.push({ x: x + 10, y: y + 10, w: 20, h: 20, active: true, phase: Math.random() * Math.PI * 2 });
+                    if (char === 'v') cannons.push({ x: x + TILE / 2, y: y + TILE / 2, dx: 0, dy: 1, timer: Math.random(), type: 'fixed' });
+                    if (char === '>') cannons.push({ x: x + TILE / 2, y: y + TILE / 2, dx: 1, dy: 0, timer: Math.random(), type: 'fixed' });
+                    if (char === '<') cannons.push({ x: x + TILE / 2, y: y + TILE / 2, dx: -1, dy: 0, timer: Math.random(), type: 'fixed' });
+                    if (char === '*') cannons.push({ x: x + TILE / 2, y: y + TILE / 2, dx: 0, dy: 1, timer: Math.random() * 2, type: 'track' });
+                }
+            }
+            doors.entry = { x: playerInitPos.x - 8, y: playerInitPos.y - 8, w: TILE, h: TILE };
+            lever = possibleLevers.length > 0 ? possibleLevers[Math.floor(Math.random() * possibleLevers.length)] : { x: TILE, y: TILE, w: 20, h: 20 };
+            spawnPlayer();
+        }
+
+        function spawnPlayer() {
+            player = { x: playerInitPos.x, y: playerInitPos.y, vx: 0, vy: 0, w: 24, h: 32, oldY: playerInitPos.y, speed: 250, jump: -540, climbing: false, tpCooldown: 0 };
+            keys = {}; playerTrail = [];
+        }
+
+        function createParticles(x, y, color, count) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2, speed = Math.random() * 150 + 50;
+                particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 1.0, color });
+            }
+        }
+
+        function rectIntersect(r1, r2) { return r1.x < r2.x + r2.w && r1.x + r1.w > r2.x && r1.y < r2.y + r2.h && r1.y + r1.h > r2.y; }
+        function getCollisions(x, y, w, h, array) { const box = { x, y, w, h }; return array.filter(o => rectIntersect(box, o)); }
+
+        // Handles collision detection, character physics (velocity/gravity), interaction with platforms/portals, and coin/pickup logic every frame step
+        function updatePhysics(dt) {
+            player.oldY = player.y;
+            let currentSpeed = player.speed, sprintingX = false;
+            if (keys['Shift']) currentSpeed = player.speed * 1.6;
+            if (keys['ArrowLeft'] || keys['a'] || keys['A']) { player.vx = -currentSpeed; sprintingX = true; }
+            else if (keys['ArrowRight'] || keys['d'] || keys['D']) { player.vx = currentSpeed; sprintingX = true; }
+            else player.vx = 0;
+            if (keys['Shift'] && sprintingX && Math.random() < 0.12) playSound('sprint');
+            player.x += player.vx * dt;
+            const colX = getCollisions(player.x, player.y, player.w, player.h, hardWalls);
+            if (colX.length > 0) { if (player.vx > 0) player.x = colX[0].x - player.w - 0.001; else player.x = colX[0].x + colX[0].w + 0.001; player.vx = 0; }
+            player.x = Math.max(0, Math.min(800 - player.w, player.x));
+            let onLadder = false;
+            const ladderBox = { x: player.x + player.w / 2 - 6, y: player.y, w: 12, h: player.h };
+            for (const l of ladders) { if (rectIntersect(ladderBox, l)) { onLadder = true; break; } }
+            if (onLadder && (keys['ArrowUp'] || keys['w'] || keys['W'] || keys['ArrowDown'] || keys['s'] || keys['S'])) player.climbing = true;
+            else if (!onLadder) player.climbing = false;
+            let isGrounded = false;
+            if (player.climbing) {
+                player.vy = 0;
+                if (keys['ArrowUp'] || keys['w'] || keys['W']) player.vy = -180;
+                if (keys['ArrowDown'] || keys['s'] || keys['S']) player.vy = 180;
+                climbTimer += dt;
+                if (climbTimer > 0.18 && player.vy !== 0) { playSound('climb'); climbTimer = 0; }
+            } else { climbTimer = 0; player.vy += 1100 * dt; }
+            player.y += player.vy * dt;
+            let bounced = false;
+            if (player.vy > 0 && !player.climbing) {
+                const bCol = getCollisions(player.x, player.y, player.w, player.h, jumpPads);
+                for (const b of bCol) {
+                    if (player.oldY + player.h <= b.y + 0.1) {
+                        player.y = b.y - player.h - 0.001; player.vy = -850; bounced = true;
+                        playSound('bounce'); createParticles(player.x + player.w / 2, player.y + player.h, '#0f0', 20); break;
+                    }
+                }
+            }
+            if (!bounced) {
+                const colY = getCollisions(player.x, player.y, player.w, player.h, hardWalls);
+                if (colY.length > 0) {
+                    const w = colY[0];
+                    if (player.vy > 0) { player.y = w.y - player.h - 0.001; isGrounded = true; }
+                    else { player.y = w.y + w.h + 0.001; }
+                    player.vy = 0;
+                } else if (player.vy > 0 && !player.climbing) {
+                    const toggleState = Math.floor(performance.now() / 1500) % 2 === 0;
+                    const activeSoftPlats = toggleState ? [...softPlats, ...toggles] : [...softPlats];
+                    for (const s of getCollisions(player.x, player.y, player.w, player.h, activeSoftPlats)) {
+                        if (player.oldY + player.h <= s.y + 0.001 && !(keys['ArrowDown'] || keys['s'] || keys['S'])) {
+                            player.y = s.y - player.h - 0.001; player.vy = 0; isGrounded = true; break;
+                        }
+                    }
+                }
+            }
+            if (isGrounded && !wasGrounded && Math.abs(player.vy) < 10) { playSound('land'); createParticles(player.x + player.w / 2, player.y + player.h, '#0cf', 4); }
+            if (isGrounded && sprintingX && !player.climbing) { stepTimer += dt; if (stepTimer > (keys['Shift'] ? 0.11 : 0.18)) { playSound('step'); stepTimer = 0; } } else { stepTimer = 0; }
+            wasGrounded = isGrounded;
+            if ((isGrounded || player.climbing) && keys[' '] && !prevKeys[' ']) { player.vy = player.jump; player.climbing = false; playSound('jump'); createParticles(player.x + player.w / 2, player.y + player.h, '#fff', 5); }
+            if (player.y > 650) die();
+            const toggleNow = Math.floor(performance.now() / 1500) % 2 === 0;
+            if (lastToggleState !== null && toggleNow !== lastToggleState && toggles.length > 0) playSound('toggle');
+            lastToggleState = toggleNow;
+            if (player.tpCooldown > 0) player.tpCooldown -= dt;
+            if (player.tpCooldown <= 0) {
+                for (const p of portals) {
+                    if (Math.hypot(player.x + player.w / 2 - (p.x + 16), player.y + player.h / 2 - (p.y + 16)) < 20) {
+                        const other = portals.find(o => o !== p);
+                        if (other) { player.x = other.x + 16 - player.w / 2; player.y = other.y + 16 - player.h / 2; player.tpCooldown = 1.0; playSound('portal'); createParticles(player.x + 12, player.y + 16, '#a0f', 30); break; }
+                    }
+                }
+            }
+            for (const p of pickups) {
+                if (p.active && rectIntersect(player, p)) { p.active = false; lives++; updateUI(); playSound('pickup'); createParticles(p.x + 10, p.y + 10, '#f05', 20); }
+            }
+            // Coin collection
+            for (const c of coins) {
+                if (c.active && rectIntersect(player, { x: c.x, y: c.y, w: c.w, h: c.h })) {
+                    c.active = false; totalCoins++; levelCoins++;
+                    updateUI(); playSound('coin');
+                    createParticles(c.x + 10, c.y + 10, '#ffa500', 12);
+                    showCoinPopup(c.x + 10, c.y);
+                }
+            }
+            if (!leverUnlocked && rectIntersect(player, lever)) { leverUnlocked = true; setBGMLever(true); playSound('lever'); createParticles(lever.x + lever.w / 2, lever.y + lever.h / 2, '#0f0', 30); }
+            if (leverUnlocked && doors.exit && rectIntersect(player, doors.exit)) winLevel();
+            playerTrail.push({ x: player.x, y: player.y, w: player.w, h: player.h, life: 1.0 });
+            if (playerTrail.length > 8) playerTrail.shift();
+        }
+
+        // Controls logic for fixed and tracking cannons to fire projectiles, updating their trajectories and handling player hit checks
+        function updateCannons(dt) {
+            for (const c of cannons) {
+                c.timer -= dt;
+                if (c.timer <= 0) {
+                    let sh_dx = c.dx, sh_dy = c.dy;
+                    if (c.type === 'track') {
+                        c.timer = 1.9;
+                        const dirX = (player.x + player.w / 2) - c.x, dirY = (player.y + player.h / 2) - c.y;
+                        const mag = Math.hypot(dirX, dirY);
+                        if (mag !== 0) { sh_dx = dirX / mag; sh_dy = dirY / mag; }
+                        c.dx = sh_dx; c.dy = sh_dy;
+                        playSound('shoot_track'); createParticles(c.x + sh_dx * 15, c.y + sh_dy * 15, '#f4a', 5);
+                        projectiles.push({ x: c.x - 5, y: c.y - 5, w: 10, h: 10, vx: sh_dx * 350, vy: sh_dy * 350, tracking: true });
+                    } else {
+                        c.timer = 1.6;
+                        playSound('shoot'); createParticles(c.x + sh_dx * 15, c.y + sh_dy * 15, '#ff0', 3);
+                        projectiles.push({ x: c.x - 5, y: c.y - 5, w: 10, h: 10, vx: sh_dx * 250, vy: sh_dy * 250, tracking: false });
+                    }
+                }
+            }
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const p = projectiles[i];
+                p.x += p.vx * dt; p.y += p.vy * dt;
+                if (rectIntersect(player, p)) { die(); projectiles.splice(i, 1); continue; }
+                const cols = getCollisions(p.x, p.y, p.w, p.h, hardWalls);
+                if (cols.length > 0 || p.x < -20 || p.x > 820 || p.y < -20 || p.y > 620) { playSound('hit_wall'); createParticles(p.x + p.w / 2, p.y + p.h / 2, '#f00', 8); projectiles.splice(i, 1); }
+            }
+        }
+
+        // Primary render loop for visualizing all entities, walls, UI overlays, shadows, particles, and the glowing neon environments via Canvas API
+        function drawScene(dt) {
+            const now = performance.now();
+            ctx.clearRect(0, 0, 800, 600);
+            ctx.strokeStyle = "rgba(0,255,255,0.05)"; ctx.lineWidth = 1; ctx.shadowBlur = 0;
+            ctx.beginPath();
+            for (let i = 0; i <= 800; i += 40) { ctx.moveTo(i, 0); ctx.lineTo(i, 600); }
+            for (let i = 0; i <= 600; i += 40) { ctx.moveTo(0, i); ctx.lineTo(800, i); }
+            ctx.stroke();
+            ctx.shadowBlur = 15; ctx.shadowColor = "#0ff"; ctx.strokeStyle = "#0ff";
+            ctx.fillStyle = "#001a1a"; ctx.lineWidth = 2;
+            for (const w of hardWalls) { ctx.fillRect(w.x, w.y, w.w, w.h); ctx.strokeRect(w.x + 1, w.y + 1, w.w - 2, w.h - 2); }
+            ctx.shadowBlur = 10; ctx.shadowColor = "#f0f";
+            ctx.fillStyle = "rgba(255,0,255,0.2)"; ctx.strokeStyle = "#f0f"; ctx.lineWidth = 2;
+            for (const s of softPlats) { ctx.fillRect(s.x, s.y, s.w, s.h); ctx.strokeRect(s.x, s.y, s.w, s.h); }
+            const toggleState = Math.floor(now / 1500) % 2 === 0;
+            for (const t of toggles) {
+                if (toggleState) { ctx.shadowBlur = 15; ctx.shadowColor = "#ff0"; ctx.fillStyle = "rgba(255,255,0,0.3)"; ctx.strokeStyle = "#ff0"; }
+                else { ctx.shadowBlur = 0; ctx.fillStyle = "rgba(255,255,0,0.05)"; ctx.strokeStyle = "rgba(255,255,0,0.2)"; }
+                ctx.lineWidth = 2; ctx.fillRect(t.x, t.y, t.w, t.h); ctx.strokeRect(t.x, t.y, t.w, t.h);
+            }
+            ctx.shadowBlur = 10; ctx.shadowColor = "#0f0";
+            for (const b of jumpPads) { ctx.fillStyle = "#0f0"; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.fillStyle = "#fff"; ctx.fillRect(b.x, b.y, b.w, 3); }
+            ctx.shadowBlur = 5; ctx.shadowColor = "#f90"; ctx.strokeStyle = "#f90"; ctx.lineWidth = 3;
+            ctx.beginPath();
+            for (const l of ladders) {
+                const x1 = l.x + 8, x2 = l.x + l.w - 8;
+                ctx.moveTo(x1, l.y); ctx.lineTo(x1, l.y + l.h); ctx.moveTo(x2, l.y); ctx.lineTo(x2, l.y + l.h);
+                for (let py = l.y + 10; py < l.y + l.h; py += 10) { ctx.moveTo(x1, py); ctx.lineTo(x2, py); }
+            }
+            ctx.stroke();
+            ctx.shadowBlur = 15;
+            for (const o of portals) {
+                ctx.shadowColor = "#90f"; ctx.fillStyle = "#208";
+                ctx.beginPath(); ctx.arc(o.x + 16, o.y + 16, 14, 0, Math.PI * 2); ctx.fill();
+                ctx.lineWidth = 3; ctx.strokeStyle = "#a0f"; ctx.stroke();
+                ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(o.x + 16, o.y + 16, 6 + Math.sin(now / 200) * 2, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.shadowBlur = 15; ctx.shadowColor = "#f05";
+            for (const p of pickups) {
+                if (!p.active) continue;
+                ctx.fillStyle = "#f05"; const sq = Math.sin(now / 150) * 0.2 + 0.8; const cx = p.x + 10, cy = p.y + 10;
+                ctx.beginPath(); ctx.moveTo(cx, cy - 8 * sq); ctx.lineTo(cx + 8, cy); ctx.lineTo(cx, cy + 8 * sq); ctx.lineTo(cx - 8, cy); ctx.fill();
+            }
+
+            // ─── COINS ───────────────────────────────────────────────────────────────
+            for (const c of coins) {
+                if (!c.active) continue;
+                const pulse = Math.sin(now / 300 + c.phase) * 0.15 + 0.85;
+                const cr = c.x + 10, cy = c.y + 10, radius = 7 * pulse;
+                ctx.shadowBlur = 12; ctx.shadowColor = "#ffa500";
+                ctx.fillStyle = "#ffd700";
+                ctx.beginPath(); ctx.arc(cr, cy, radius, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = "#ffec80";
+                ctx.beginPath(); ctx.arc(cr - 2, cy - 2, radius * 0.35, 0, Math.PI * 2); ctx.fill();
+                // coin rim
+                ctx.strokeStyle = "#cc8800"; ctx.lineWidth = 1.5; ctx.shadowBlur = 0;
+                ctx.beginPath(); ctx.arc(cr, cy, radius, 0, Math.PI * 2); ctx.stroke();
+            }
+
+            // ─── COIN POPUP TEXT ────────────────────────────────────────────────────
+            for (let i = coinPopups.length - 1; i >= 0; i--) {
+                const p = coinPopups[i];
+                p.y += p.vy * 0.016; p.life -= 0.035;
+                if (p.life <= 0) { coinPopups.splice(i, 1); continue; }
+                ctx.globalAlpha = p.life; ctx.shadowBlur = 8; ctx.shadowColor = "#ffa500";
+                ctx.fillStyle = "#ffd700"; ctx.font = "bold 16px Inter";
+                ctx.fillText("+1", p.x, p.y); ctx.globalAlpha = 1.0;
+            }
+
+            if (doors.entry) {
+                ctx.shadowBlur = 10; ctx.shadowColor = "#fff";
+                ctx.fillStyle = "rgba(255,255,255,0.1)"; ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = 2;
+                ctx.fillRect(doors.entry.x, doors.entry.y, doors.entry.w, doors.entry.h); ctx.strokeRect(doors.entry.x, doors.entry.y, doors.entry.w, doors.entry.h);
+            }
+            if (doors.exit) {
+                const ex = doors.exit;
+                ctx.shadowBlur = 15; ctx.shadowColor = leverUnlocked ? "#0f0" : "#f00"; ctx.strokeStyle = leverUnlocked ? "#0f0" : "#f00";
+                ctx.fillStyle = leverUnlocked ? "rgba(0,255,0,0.2)" : "rgba(255,0,0,0.2)";
+                ctx.fillRect(ex.x, ex.y, ex.w, ex.h); ctx.strokeRect(ex.x, ex.y, ex.w, ex.h);
+                ctx.fillStyle = leverUnlocked ? "#0f0" : "#f00"; ctx.font = "bold 12px Inter"; ctx.shadowBlur = 5;
+                const txt = leverUnlocked ? "OPEN" : "LOCKED"; ctx.fillText(txt, ex.x + (ex.w - ctx.measureText(txt).width) / 2, ex.y - 8);
+            }
+            if (lever) {
+                ctx.shadowBlur = 10; ctx.shadowColor = leverUnlocked ? "#0f0" : "#f00"; ctx.fillStyle = ctx.shadowColor;
+                ctx.fillRect(lever.x, lever.y + lever.h - 5, lever.w, 5); ctx.lineWidth = 4; ctx.strokeStyle = ctx.shadowColor;
+                ctx.beginPath(); ctx.moveTo(lever.x + lever.w / 2, lever.y + lever.h - 5); ctx.lineTo(leverUnlocked ? lever.x + lever.w - 2 : lever.x + 2, lever.y + 2); ctx.stroke();
+            }
+            ctx.shadowBlur = 5; ctx.shadowColor = "#f00"; ctx.fillStyle = "#444";
+            for (const c of cannons) {
+                ctx.beginPath(); ctx.arc(c.x, c.y, 12, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = "#aaa"; ctx.lineWidth = 6;
+                ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(c.x + c.dx * 18, c.y + c.dy * 18); ctx.stroke();
+                ctx.fillStyle = "#f00"; ctx.beginPath(); ctx.arc(c.x, c.y, 4, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.shadowBlur = 15;
+            for (const p of projectiles) {
+                ctx.shadowColor = p.tracking ? "#f4a" : "#f00"; ctx.fillStyle = "#fff";
+                ctx.beginPath(); ctx.arc(p.x + p.w / 2, p.y + p.h / 2, 5, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = p.tracking ? "rgba(255,68,170,0.5)" : "rgba(255,0,0,0.5)";
+                ctx.beginPath(); ctx.arc(p.x + p.w / 2, p.y + p.h / 2, 8, 0, Math.PI * 2); ctx.fill();
+            }
+            const dtP = dt || 1 / 60;
+            if (gameState === 'playing' && player) {
+                ctx.shadowBlur = 0;
+                for (const t of playerTrail) {
+                    ctx.globalAlpha = t.life * 0.2; ctx.fillStyle = "#0cf"; ctx.fillRect(t.x, t.y, t.w, t.h); t.life -= dtP * 5;
+                }
+                ctx.globalAlpha = 1.0; ctx.shadowBlur = 15; ctx.shadowColor = "#0cf"; ctx.fillStyle = "#0cf";
+                ctx.fillRect(player.x, player.y, player.w, player.h); ctx.shadowBlur = 0; ctx.fillStyle = "#000";
+                const eyeOX = player.vx > 0 ? 4 : player.vx < 0 ? -4 : 0;
+                ctx.fillRect(player.x + 4 + eyeOX, player.y + 6, 4, 6); ctx.fillRect(player.x + 16 + eyeOX, player.y + 6, 4, 6);
+            }
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dtP; p.y += p.vy * dtP; p.life -= dtP * 1.5;
+                if (p.life <= 0) { particles.splice(i, 1); continue; }
+                ctx.globalAlpha = p.life; ctx.shadowBlur = 10; ctx.shadowColor = p.color; ctx.fillStyle = p.color;
+                ctx.fillRect(p.x, p.y, 3, 3); ctx.globalAlpha = 1.0;
+            }
+        }
+
+        // Triggers the player's death sequence, deducting a life and resetting the map. Shows game over screen if 0 lives are left.
+        function die() {
+            playSound('die');
+            createParticles(player.x + player.w / 2, player.y + player.h / 2, '#0cf', 50);
+            lives--; updateUI();
+            if (lives <= 0) {
+                gameState = 'gameover'; overlay.style.display = 'flex';
+                titleText.innerText = "SYSTEM FAILURE"; titleText.style.color = "#f00"; titleText.style.textShadow = "0 0 20px #f00";
+                descText.innerText = "You have run out of lives or time.";
+                controlsHints.style.display = 'none'; startBtn.innerText = "REBOOT";
+                finalScore.style.display = 'block'; finalScore.innerText = `Total Coins Collected: ${totalCoins}`;
+                stopBGM();
+            } else { spawnPlayer(); timer = maps[currentLevel].time; setBGMTension(0); }
+        }
+
+        // Progresses the player to the next stage upon reaching the exit door, or ends the game cleanly if all stages are cleared.
+        function winLevel() {
+            playSound('winLvl');
+            if (currentLevel < maps.length - 1) {
+                loadLevel(currentLevel + 1); updateUI(); setBGMTension(0);
+            } else {
+                gameState = 'win'; overlay.style.display = 'flex';
+                titleText.innerText = "ESCAPE SUCCESSFUL"; titleText.style.color = "#0f0"; titleText.style.textShadow = "0 0 20px #0f0";
+                descText.innerText = `Congratulations! You survived all 15 sectors.`;
+                controlsHints.style.display = 'none'; startBtn.innerText = "PLAY AGAIN";
+                finalScore.style.display = 'block'; finalScore.innerText = `Total Coins Collected: ${totalCoins} ◆`;
+                stopBGM();
+            }
+        }
+
+        function updateUI() {
+            livesDisplay.innerText = lives;
+            lvlDisplay.innerText = currentLevel + 1;
+            coinsDisplay.innerText = totalCoins;
+            musicBar.style.width = ((currentLevel + 1) / maps.length * 100) + '%';
+        }
+
+        function startGame() {
+            lives = 3; totalCoins = 0; gameState = 'playing';
+            overlay.style.display = 'none'; topBar.style.display = 'flex';
+            titleText.style.color = "#0ff"; titleText.style.textShadow = "0 0 20px #0ff";
+            controlsHints.style.display = 'flex'; finalScore.style.display = 'none';
+            bgmTensionLevel = 0; bgmLeverActive = false; bgmBeat = 0; arpStep = 0;
+            loadLevel(0); updateUI(); lastTime = performance.now(); startBGM();
+            if (!reqId) reqId = requestAnimationFrame(loop);
+        }
+
+        startBtn.addEventListener('click', () => {
+            initAudio();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            startGame();
+        });
+
+        window.addEventListener('keydown', e => {
+            keys[e.key] = true;
+            if (e.key === ' ' || e.key.startsWith('Arrow')) e.preventDefault();
+            if ((e.key === 'n' || e.key === 'N') && gameState === 'playing') winLevel();
+        });
+        window.addEventListener('keyup', e => { keys[e.key] = false; });
+
+        let reqId;
+        function loop(time) {
+            let dt = (time - lastTime) / 1000; if (dt > 0.1) dt = 0.1; lastTime = time;
+            if (gameState === 'playing') {
+                updatePhysics(dt); updateCannons(dt);
+                timer -= dt;
+                const ratio = timer / maps[currentLevel].time;
+                if (ratio <= 0.2) setBGMTension(2);
+                else if (ratio <= 0.4 || lives === 1) setBGMTension(1);
+                else setBGMTension(0);
+                if (timer <= 15 && timer > 0) { timeWarnCooldown -= dt; if (timeWarnCooldown <= 0) { playSound('timeWarn'); timeWarnCooldown = 1.0; } }
+                if (lives === 1) { healthBeatCooldown -= dt; if (healthBeatCooldown <= 0) { playSound('lowHealth'); healthBeatCooldown = 2.0; } }
+                if (timer <= 0 && lives > 0) die();
+                const m = Math.max(0, Math.floor(timer / 60)), s = Math.max(0, Math.floor(timer % 60));
+                timeDisplay.innerText = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+                if (timer <= 15) { timeDisplay.style.color = "#f00"; timeDisplay.style.textShadow = "0 0 10px #f00"; }
+                else { timeDisplay.style.color = "#ff0"; timeDisplay.style.textShadow = "0 0 10px #ff0"; }
+            }
+            drawScene(dt);
+            for (const k in keys) prevKeys[k] = keys[k];
+            reqId = requestAnimationFrame(loop);
+        }
+
+        loadLevel(0); drawScene(0);
+    </script>
+</body>
+
+</html>
